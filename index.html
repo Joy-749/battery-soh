@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>电动车电池健康度计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    min-height: 100vh;
+    color: #e2e8f0;
+    padding: 20px 16px 40px;
+    line-height: 1.6;
+  }
+  .container { max-width: 480px; margin: 0 auto; }
+
+  /* 顶部标题 */
+  .header {
+    text-align: center;
+    padding: 20px 0 28px;
+  }
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+  .header p {
+    font-size: 13px;
+    color: #94a3b8;
+  }
+
+  /* 卡片 */
+  .card {
+    background: rgba(30, 41, 59, 0.7);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #38bdf8, #34d399);
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .card-hint {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-bottom: 14px;
+    padding-left: 32px;
+  }
+
+  /* 输入框 */
+  .input-group {
+    position: relative;
+    padding-left: 32px;
+  }
+  input[type="number"] {
+    width: 100%;
+    height: 48px;
+    padding: 0 44px 0 16px;
+    border: 1.5px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.6);
+    color: #f1f5f9;
+    font-size: 18px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"]:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  }
+  .input-unit {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: #64748b;
+    font-weight: 500;
+  }
+  .input-note {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 6px;
+    padding-left: 32px;
+  }
+  .error-msg {
+    font-size: 12px;
+    color: #f87171;
+    margin-top: 6px;
+    padding-left: 32px;
+    display: none;
+  }
+  .error-msg.show { display: block; }
+
+  /* 桩类型切换 */
+  .charger-toggle {
+    display: flex;
+    gap: 10px;
+    padding-left: 32px;
+    margin-bottom: 14px;
+  }
+  .charger-btn {
+    flex: 1;
+    height: 44px;
+    border: 1.5px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.6);
+    color: #94a3b8;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .charger-btn .sub {
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+  .charger-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(52, 211, 153, 0.2));
+    border-color: #38bdf8;
+    color: #38bdf8;
+  }
+
+  /* 效率系数行 */
+  .efficiency-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 32px;
+  }
+  .efficiency-label {
+    font-size: 13px;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .efficiency-input-wrap {
+    flex: 1;
+    position: relative;
+  }
+  .efficiency-input-wrap input {
+    height: 42px;
+    padding: 0 30px 0 12px;
+    font-size: 16px;
+    text-align: center;
+  }
+  .efficiency-input-wrap .input-unit {
+    right: 10px;
+    font-size: 13px;
+  }
+  .efficiency-hint {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 8px;
+    padding-left: 32px;
+  }
+
+  /* 计算按钮 */
+  .calc-btn {
+    width: 100%;
+    height: 56px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #34d399);
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    margin: 8px 0 20px;
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+    transition: transform 0.15s, box-shadow 0.15s;
+    letter-spacing: 1px;
+  }
+  .calc-btn:active {
+    transform: scale(0.97);
+    box-shadow: 0 4px 12px rgba(56, 189, 248, 0.2);
+  }
+
+  /* 结果区域 */
+  .result-card {
+    display: none;
+    text-align: center;
+    padding: 28px 20px 24px;
+  }
+  .result-card.show { display: block; animation: fadeInUp 0.4s ease; }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .result-label {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-bottom: 12px;
+  }
+
+  /* 环形进度 */
+  .ring-wrap {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto 16px;
+  }
+  .ring-wrap svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .ring-bg {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.12);
+    stroke-width: 12;
+  }
+  .ring-fg {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    stroke-dasharray: 502;
+    stroke-dashoffset: 502;
+    transition: stroke-dashoffset 1.2s ease, stroke 0.5s;
+  }
+  .ring-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .ring-value {
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .ring-unit {
+    font-size: 14px;
+    color: #94a3b8;
+  }
+
+  /* 评级 */
+  .rating {
+    display: inline-block;
+    padding: 6px 20px;
+    border-radius: 20px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+  .rating.excellent { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+  .rating.good      { background: rgba(190, 242, 100, 0.15); color: #bef264; border: 1px solid rgba(190, 242, 100, 0.3); }
+  .rating.fair      { background: rgba(250, 204, 21, 0.15); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.3); }
+  .rating.poor      { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+
+  /* 明细 */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .detail-item {
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 12px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .detail-item .label {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-bottom: 4px;
+  }
+  .detail-item .value {
+    font-size: 20px;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+  .detail-item .value small {
+    font-size: 12px;
+    font-weight: 500;
+    color: #94a3b8;
+  }
+
+  /* 底部说明 */
+  .footer-note {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.8;
+    padding: 8px 4px 0;
+  }
+  .footer-note strong {
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  /* 作者 */
+  .author {
+    text-align: center;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+  }
+  .author-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+  .author-line .icon {
+    font-size: 16px;
+  }
+  .author-line .name {
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 标题 -->
+  <div class="header">
+    <h1>🔋 电池健康度计算器</h1>
+    <p>电动车 SOH 快速检测 · 纯本地计算</p>
+  </div>
+
+  <!-- 1. 充电前电量 -->
+  <div class="card">
+    <div class="card-title"><span class="step">1</span>充电前电量</div>
+    <div class="card-hint">充电前请拍一张仪表电量照片留存，然后把电量百分比数字填到下面</div>
+    <div class="input-group">
+      <input type="number" id="socBefore" placeholder="例如 20" min="0" max="100" step="0.1">
+      <span class="input-unit">%</span>
+    </div>
+    <div class="error-msg" id="errBefore">请输入充电前电量（0-100）</div>
+  </div>
+
+  <!-- 2. 充电后电量 -->
+  <div class="card">
+    <div class="card-title"><span class="step">2</span>充电后电量</div>
+    <div class="card-hint">充电后请拍一张仪表电量照片留存，然后把电量百分比数字填到下面</div>
+    <div class="input-group">
+      <input type="number" id="socAfter" placeholder="例如 90" min="0" max="100" step="0.1">
+      <span class="input-unit">%</span>
+    </div>
+    <div class="error-msg" id="errAfter">充电后电量应大于充电前电量</div>
+  </div>
+
+  <!-- 3. 充入电量 -->
+  <div class="card">
+    <div class="card-title"><span class="step">3</span>本次充入电量</div>
+    <div class="card-hint">充电结束后请拍一张充电桩显示的本次充电度数照片留存，然后把度数填到下面</div>
+    <div class="input-group">
+      <input type="number" id="kwh" placeholder="例如 42" min="0" step="0.01">
+      <span class="input-unit">度</span>
+    </div>
+    <div class="error-msg" id="errKwh">请输入本次充入电量</div>
+  </div>
+
+  <!-- 4. 铭牌容量 -->
+  <div class="card">
+    <div class="card-title"><span class="step">4</span>铭牌电池总容量</div>
+    <div class="card-hint">根据车辆铭牌手动填写</div>
+    <div class="input-group">
+      <input type="number" id="capacity" placeholder="例如 60" min="0" step="0.1">
+      <span class="input-unit">度</span>
+    </div>
+    <div class="input-note">优先填可用容量，若铭牌只有标称总容量则填标称总容量</div>
+    <div class="error-msg" id="errCap">请输入铭牌电池总容量</div>
+  </div>
+
+  <!-- 5. 桩类型 + 效率 -->
+  <div class="card">
+    <div class="card-title"><span class="step">5</span>充电桩类型 & 充电效率</div>
+    <div class="card-hint">选择充电桩类型，效率系数会自动带入推荐值，也可手动微调</div>
+    <div class="charger-toggle">
+      <button class="charger-btn active" data-type="ac" onclick="setCharger('ac')">
+        交流桩<span class="sub">慢充</span>
+      </button>
+      <button class="charger-btn" data-type="dc" onclick="setCharger('dc')">
+        直流桩<span class="sub">快充</span>
+      </button>
+    </div>
+    <div class="efficiency-row">
+      <span class="efficiency-label">充电效率</span>
+      <div class="efficiency-input-wrap">
+        <input type="number" id="efficiency" value="0.88" min="0.5" max="1" step="0.01">
+        <span class="input-unit">系数</span>
+      </div>
+    </div>
+    <div class="efficiency-hint">💡 交流桩推荐 0.88，直流桩推荐 0.92</div>
+  </div>
+
+  <!-- 计算按钮 -->
+  <button class="calc-btn" onclick="calculate()">⚡ 计算电池健康度</button>
+
+  <!-- 结果 -->
+  <div class="card result-card" id="resultCard">
+    <div class="result-label">电池健康度 SOH</div>
+    <div class="ring-wrap">
+      <svg viewBox="0 0 180 180">
+        <circle class="ring-bg" cx="90" cy="90" r="80"></circle>
+        <circle class="ring-fg" id="ringFg" cx="90" cy="90" r="80"></circle>
+      </svg>
+      <div class="ring-text">
+        <div class="ring-value" id="sohValue">--</div>
+        <div class="ring-unit">%</div>
+      </div>
+    </div>
+    <div class="rating" id="rating">--</div>
+
+    <div class="detail-grid">
+      <div class="detail-item">
+        <div class="label">当前实际容量</div>
+        <div class="value" id="curCap">--<small> 度</small></div>
+      </div>
+      <div class="detail-item">
+        <div class="label">电量差 ΔSOC</div>
+        <div class="value" id="deltaSoc">--<small> %</small></div>
+      </div>
+      <div class="detail-item">
+        <div class="label">充入电池电量</div>
+        <div class="value" id="inBattery">--<small> 度</small></div>
+      </div>
+      <div class="detail-item">
+        <div class="label">铭牌容量</div>
+        <div class="value" id="nameCap">--<small> 度</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 精度提醒 -->
+  <div class="footer-note">
+    <strong>📌 精度说明</strong><br>
+    · 一次充电 SOC 跨度越大，结果越准确，建议 30% 以上跨度<br>
+    · 充电桩显示的度数为桩口输出电量，实际进电池的电量受充电效率影响<br>
+    · 交流慢充经过车载充电机损耗较大，效率系数偏低；直流快充损耗较小<br>
+    · 若铭牌容量为标称总容量，可用容量通常略低，结果仅供参考<br>
+    · 本工具不能替代专业电池检测设备
+  </div>
+
+  <!-- 作者 -->
+  <div class="author">
+    <div class="author-line">
+      <span class="icon">🎓</span>
+      <span>燕山大学人工智能学院</span>
+      <span class="name">童老师</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 桩类型切换
+  function setCharger(type) {
+    document.querySelectorAll('.charger-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.type === type);
+    });
+    document.getElementById('efficiency').value = type === 'ac' ? '0.88' : '0.92';
+  }
+
+  // 隐藏所有错误
+  function clearErrors() {
+    document.querySelectorAll('.error-msg').forEach(e => e.classList.remove('show'));
+  }
+
+  // 显示错误
+  function showErr(id) {
+    document.getElementById(id).classList.add('show');
+  }
+
+  // 数字动画
+  function animateNumber(el, target, suffix = '', decimals = 1, duration = 1000) {
+    const start = 0;
+    const startTime = performance.now();
+    function tick(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const val = start + (target - start) * eased;
+      el.innerHTML = val.toFixed(decimals) + suffix;
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // 计算
+  function calculate() {
+    clearErrors();
+    let hasErr = false;
+
+    const before = parseFloat(document.getElementById('socBefore').value);
+    const after  = parseFloat(document.getElementById('socAfter').value);
+    const kwh    = parseFloat(document.getElementById('kwh').value);
+    const cap    = parseFloat(document.getElementById('capacity').value);
+    const eff    = parseFloat(document.getElementById('efficiency').value);
+
+    if (isNaN(before) || before < 0 || before > 100) { showErr('errBefore'); hasErr = true; }
+    if (isNaN(after) || after < 0 || after > 100)    { showErr('errAfter');  hasErr = true; }
+    if (!hasErr && after <= before)                  { showErr('errAfter');  hasErr = true; }
+    if (isNaN(kwh) || kwh <= 0)                      { showErr('errKwh');   hasErr = true; }
+    if (isNaN(cap) || cap <= 0)                      { showErr('errCap');   hasErr = true; }
+
+    if (hasErr) {
+      document.getElementById('resultCard').classList.remove('show');
+      return;
+    }
+
+    const deltaSoc = after - before;
+    const inBattery = kwh * eff;
+    const curCap = inBattery / (deltaSoc / 100);
+    const soh = (curCap / cap) * 100;
+
+    // 评级
+    let ratingText, ratingClass, color;
+    if (soh >= 90)      { ratingText = '优秀'; ratingClass = 'excellent'; color = '#34d399'; }
+    else if (soh >= 80) { ratingText = '良好'; ratingClass = 'good';      color = '#bef264'; }
+    else if (soh >= 70) { ratingText = '一般'; ratingClass = 'fair';      color = '#facc15'; }
+    else                { ratingText = '偏差，建议检测'; ratingClass = 'poor'; color = '#f87171'; }
+
+    // 显示结果
+    const card = document.getElementById('resultCard');
+    card.classList.add('show');
+
+    // 环形进度
+    const ring = document.getElementById('ringFg');
+    const circumference = 2 * Math.PI * 80; // ≈ 502
+    ring.style.stroke = color;
+    // 先重置再动画
+    ring.style.strokeDashoffset = circumference;
+    setTimeout(() => {
+      ring.style.strokeDashoffset = circumference * (1 - Math.min(soh, 100) / 100);
+    }, 50);
+
+    // 数字动画
+    animateNumber(document.getElementById('sohValue'), Math.min(soh, 100), '', 1);
+    animateNumber(document.getElementById('curCap'), curCap, '<small> 度</small>', 2);
+    document.getElementById('deltaSoc').innerHTML = deltaSoc.toFixed(1) + '<small> %</small>';
+    document.getElementById('inBattery').innerHTML = inBattery.toFixed(2) + '<small> 度</small>';
+    document.getElementById('nameCap').innerHTML = cap.toFixed(1) + '<small> 度</small>';
+
+    const ratingEl = document.getElementById('rating');
+    ratingEl.className = 'rating ' + ratingClass;
+    ratingEl.textContent = ratingText;
+
+    // 滚动到结果
+    setTimeout(() => {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  }
+
+  // 回车计算
+  document.querySelectorAll('input[type="number"]').forEach(input => {
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') calculate();
+    });
+  });
+</script>
+</body>
+</html>
